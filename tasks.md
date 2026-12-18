@@ -221,10 +221,10 @@ mui-practice/
 
 - [x] T1：作業担当のAIがPR1（ログイン・ログアウト）を作る。`signInWithPopup` と `signOut`、`onAuthStateChanged` で「確認中・未ログイン・ログイン済み」を切り替える。ポップアップを閉じたときは失敗表示を出さない。`deploy.yml` に `VITE_FIREBASE_*` をVariablesから渡す設定を加える。build・lintの成功を確認する。（2026-12-18 [PR #6](https://github.com/Matu-gif/mui-practice/pull/6) をmainへマージ済み）
 - [x] T2：本人が `.env.local` に値を入れ、`npm run dev` でログイン・再読み込み後もログインしたまま・ログアウトを確認し、コードを読む。（2026-12-18 本人が手元と公開版でログイン・ログアウトを確認済み）
-- [ ] T3：作業担当のAIがPR2（Firestore保存）を作る。`firestore.rules` は設計.mdのRules案のとおり（read・deleteは本人のみ、create・updateは本人のみかつ `title`・`status` の形検査あり）。ログイン後に `onSnapshot` で本人の一覧を購読し、登録は既存UUIDを文書IDにした `setDoc`、タイトル編集・状態変更は `updateDoc`、削除は `deleteDoc` で対象の文書だけを書き換える。読み込み中・空・読み込み失敗を区別し、書き込み失敗時は保存成功と表示しない。ログアウト時は購読を解除し一覧と編集中の値を破棄する。build・lintの成功を確認する。（2026-12-18 作業担当のAIがPR2を作成、build・lint成功。Firebase側での動作は未確認のため、本人のコード読解とT4の確認を待つ。差分は約225行で200行を超えたが、すべてT3の仕様に直結するため1つのPRにした）
-- [ ] T4：本人がFirebaseコンソールのFirestore「ルール」に `firestore.rules` を貼って公開し、ローカルで登録・編集・状態変更・削除・再読み込みを確認する。
+- [x] T3：作業担当のAIがPR2（Firestore保存）を作る。`firestore.rules` は設計.mdのRules案のとおり（read・deleteは本人のみ、create・updateは本人のみかつ `title`・`status` の形検査あり）。ログイン後に `onSnapshot` で本人の一覧を購読し、登録は既存UUIDを文書IDにした `setDoc`、タイトル編集・状態変更は `updateDoc`、削除は `deleteDoc` で対象の文書だけを書き換える。読み込み中・空・読み込み失敗を区別し、書き込み失敗時は保存成功と表示しない。ログアウト時は購読を解除し一覧と編集中の値を破棄する。build・lintの成功を確認する。（2026-12-18 作業担当のAIがPR2を作成、build・lint成功。Firebase側での動作は未確認のため、本人のコード読解とT4の確認を待つ。差分は約225行で200行を超えたが、すべてT3の仕様に直結するため1つのPRにした。2026-12-18 本人の了承を得て [PR #7](https://github.com/Matu-gif/mui-practice/pull/7) をmainへマージ済み）
+- [x] T4：本人がFirebaseコンソールのFirestore「ルール」に `firestore.rules` を貼って公開し、ローカルで登録・編集・状態変更・削除・再読み込みを確認する。（2026-12-18 本人がルールを公開し、手元で全項目を確認済み）
 - [x] T5：本人が公開の準備をする。GitHubのSettings → Secrets and variables → Actions → Variablesに `VITE_FIREBASE_*` の6つを登録し、Firebase Authenticationの承認済みドメインに `matu-gif.github.io` を追加する。（2026-12-18 Variables 6つと承認済みドメインの登録済み）
-- [ ] T6：本人がPR1・PR2のマージを了承し、Actionsの公開成功後、公開版をMacとスマートフォンで確認する（ログイン・保存・再読み込み・別端末で同じ一覧・ログアウト）。
+- [x] T6：本人がPR1・PR2のマージを了承し、Actionsの公開成功後、公開版をMacとスマートフォンで確認する（ログイン・保存・再読み込み・別端末で同じ一覧・ログアウト）。（2026-12-18 公開成功後、本人がMacとスマートフォンで確認済み。端末間でほぼリアルタイムに同期された）
 
 ### 将来の候補（今日は含めない。2026-12-18 本人と決定）
 
@@ -234,3 +234,9 @@ mui-practice/
 当日の進捗の分母はT1〜T6の6項目。課題全体の割合とは別に数える。上の「Firebase移行計画」のF5〜F11のうち、今日の範囲はこのT1〜T6で進める。
 
 参照：[FirebaseのGoogleログイン](https://firebase.google.com/docs/auth/web/google-signin)、[Firestoreのデータ追加](https://firebase.google.com/docs/firestore/manage-data/add-data)、[Firestoreのリアルタイム更新](https://firebase.google.com/docs/firestore/query-data/listen)、[Viteの環境変数](https://vite.dev/guide/env-and-mode)。
+
+## 2026-12-25：次回の目標（2026-12-18 本人が決定）
+
+- [ ] N1：本人がサブドメインの名前を決め、公開先を切り替える。新しいドメインをFirebase Authenticationの承認済みドメインに追加して確認したあと、`matu-gif.github.io` を外す。
+- [ ] N2：一覧が登録した順ではなくUUIDの順に並ぶ点を、直すかどうか本人が決める。
+- [ ] N3：本人がFirestoreのロケーション（データを置く地域）を確認する（2026-12-18はコンソールで見つからず保留）。
