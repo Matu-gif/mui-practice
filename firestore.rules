@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 本人（ログイン中のUIDが一致する人）だけが自分の作品を読み書きできる。
+    match /users/{uid}/anime/{animeId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['title', 'status'])
+        && request.resource.data.keys().hasAll(['title', 'status'])
+        && request.resource.data.title is string
+        && request.resource.data.title.trim().size() > 0
+        && request.resource.data.title.size() <= 500
+        && request.resource.data.status in ['unwatched', 'watching', 'completed'];
+    }
+    // ここに書いていない場所への読み書きは、すべて拒否される。
+  }
+}

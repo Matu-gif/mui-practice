@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { GoogleAuthProvider, getAuth } from 'firebase/auth'
+import { getFirestore } from 'firebase/firestore'
 
 // 接続設定は .env.local（手元）と GitHub の Variables（公開版）から Vite が渡す。
 const firebaseConfig = {
@@ -16,3 +17,6 @@ const app = initializeApp(firebaseConfig)
 // ログインの窓口と、Googleでログインする指定。App.tsx から使う。
 export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()
+
+// 作品を保存するデータベース（Firestore）の入口。animeRepository.ts から使う。
+export const db = getFirestore(app)

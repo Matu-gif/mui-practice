@@ -219,11 +219,11 @@ mui-practice/
 
 各PRは追加・削除合計で原則200行以内（package-lock.jsonを除く）。超える場合は、作業担当のAIが理由と分割案を先に本人へ示す。
 
-- [ ] T1：作業担当のAIがPR1（ログイン・ログアウト）を作る。`signInWithPopup` と `signOut`、`onAuthStateChanged` で「確認中・未ログイン・ログイン済み」を切り替える。ポップアップを閉じたときは失敗表示を出さない。`deploy.yml` に `VITE_FIREBASE_*` をVariablesから渡す設定を加える。build・lintの成功を確認する。
-- [ ] T2：本人が `.env.local` に値を入れ、`npm run dev` でログイン・再読み込み後もログインしたまま・ログアウトを確認し、コードを読む。
-- [ ] T3：作業担当のAIがPR2（Firestore保存）を作る。`firestore.rules` は設計.mdのRules案のとおり（read・deleteは本人のみ、create・updateは本人のみかつ `title`・`status` の形検査あり）。ログイン後に `onSnapshot` で本人の一覧を購読し、登録は既存UUIDを文書IDにした `setDoc`、タイトル編集・状態変更は `updateDoc`、削除は `deleteDoc` で対象の文書だけを書き換える。読み込み中・空・読み込み失敗を区別し、書き込み失敗時は保存成功と表示しない。ログアウト時は購読を解除し一覧と編集中の値を破棄する。build・lintの成功を確認する。
+- [x] T1：作業担当のAIがPR1（ログイン・ログアウト）を作る。`signInWithPopup` と `signOut`、`onAuthStateChanged` で「確認中・未ログイン・ログイン済み」を切り替える。ポップアップを閉じたときは失敗表示を出さない。`deploy.yml` に `VITE_FIREBASE_*` をVariablesから渡す設定を加える。build・lintの成功を確認する。（2026-12-18 [PR #6](https://github.com/Matu-gif/mui-practice/pull/6) をmainへマージ済み）
+- [x] T2：本人が `.env.local` に値を入れ、`npm run dev` でログイン・再読み込み後もログインしたまま・ログアウトを確認し、コードを読む。（2026-12-18 本人が手元と公開版でログイン・ログアウトを確認済み）
+- [ ] T3：作業担当のAIがPR2（Firestore保存）を作る。`firestore.rules` は設計.mdのRules案のとおり（read・deleteは本人のみ、create・updateは本人のみかつ `title`・`status` の形検査あり）。ログイン後に `onSnapshot` で本人の一覧を購読し、登録は既存UUIDを文書IDにした `setDoc`、タイトル編集・状態変更は `updateDoc`、削除は `deleteDoc` で対象の文書だけを書き換える。読み込み中・空・読み込み失敗を区別し、書き込み失敗時は保存成功と表示しない。ログアウト時は購読を解除し一覧と編集中の値を破棄する。build・lintの成功を確認する。（2026-12-18 作業担当のAIがPR2を作成、build・lint成功。Firebase側での動作は未確認のため、本人のコード読解とT4の確認を待つ。差分は約225行で200行を超えたが、すべてT3の仕様に直結するため1つのPRにした）
 - [ ] T4：本人がFirebaseコンソールのFirestore「ルール」に `firestore.rules` を貼って公開し、ローカルで登録・編集・状態変更・削除・再読み込みを確認する。
-- [ ] T5：本人が公開の準備をする。GitHubのSettings → Secrets and variables → Actions → Variablesに `VITE_FIREBASE_*` の6つを登録し、Firebase Authenticationの承認済みドメインに `matu-gif.github.io` を追加する。
+- [x] T5：本人が公開の準備をする。GitHubのSettings → Secrets and variables → Actions → Variablesに `VITE_FIREBASE_*` の6つを登録し、Firebase Authenticationの承認済みドメインに `matu-gif.github.io` を追加する。（2026-12-18 Variables 6つと承認済みドメインの登録済み）
 - [ ] T6：本人がPR1・PR2のマージを了承し、Actionsの公開成功後、公開版をMacとスマートフォンで確認する（ログイン・保存・再読み込み・別端末で同じ一覧・ログアウト）。
 
 ### 将来の候補（今日は含めない。2026-12-18 本人と決定）

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
@@ -20,12 +20,15 @@ import TextField from '@mui/material/TextField'
 import { FirebaseError } from 'firebase/app'
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
 import { auth, googleProvider } from './lib/firebase'
+import { addAnime, deleteAnime, subscribeAnimeList, updateAnimeStatus, updateAnimeTitle, type Anime, type AnimeStatus } from './lib/animeRepository'
 
-type Anime = {
-  id: string
-  title: string
-  status: 'unwatched' | 'watching' | 'completed'
-}
+// 一覧の読み込み状態。読み込み中・失敗・読み込み済み（空を含む）を区別する。
+type ListState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; animeList: Anime[] }
+
+const TITLE_MAX_LENGTH = 500
 
 // ログインの状態。「ログイン済みなのにユーザーがいない」組み合わせを作れないよう1つの型にまとめる。
 type AuthState =
@@ -40,16 +43,27 @@ function getErrorCode(error: unknown) {
 
 function App() {
   const [title, setTitle] = useState('')
-  const [animeList, setAnimeList] = useState<Anime[]>([])
+  const [listState, setListState] = useState<ListState>({ status: 'loading' })
   const [animeToDelete, setAnimeToDelete] = useState<Anime | null>(null)
   const [animeToEdit, setAnimeToEdit] = useState<Anime | null>(null)
   const [editedTitle, setEditedTitle] = useState('')
   const [authState, setAuthState] = useState<AuthState>({ status: 'checking' })
   const [authErrorMessage, setAuthErrorMessage] = useState('')
+  const [writeErrorMessage, setWriteErrorMessage] = useState('')
+  // 今ログインしている人のUID。遅れて届いた前のユーザーの結果を見分けるために使う。
+  const currentUidRef = useRef<string | null>(null)
+  const uid = authState.status === 'signedIn' ? authState.user.uid : null
 
   // ログイン状態の変化（開いたとき・ログイン・ログアウト）を受け取る。画面の切り替えはここだけで行う。
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (signedInUser) => {
+      // ユーザーが変わるたびに、前の人の一覧・入力中の値・ダイアログを捨てる。
+      currentUidRef.current = signedInUser?.uid ?? null
+      setListState({ status: 'loading' })
+      setTitle('')
+      closeEditDialog()
+      setAnimeToDelete(null)
+      setWriteErrorMessage('')
       if (signedInUser) {
         setAuthState({ status: 'signedIn', user: signedInUser })
         return
@@ -58,6 +72,38 @@ function App() {
     })
     return unsubscribe
   }, [])
+
+  // ログイン中は本人の一覧を購読する。ログアウト・切替でUIDが変わると前の購読を解除する。
+  useEffect(() => {
+    if (!uid) return
+    return subscribeAnimeList(
+      uid,
+      (animeList) => {
+        if (currentUidRef.current !== uid) return
+        setListState({ status: 'ready', animeList })
+      },
+      (error) => {
+        if (currentUidRef.current !== uid) return
+        console.error('[firestore] 一覧の読み込み失敗', getErrorCode(error))
+        setListState({ status: 'error' })
+      },
+    )
+  }, [uid])
+
+  // Firestoreへの書き込みを1か所で扱う。成功を確認できたときだけ true を返す。
+  async function runWrite(operation: string, write: (uid: string) => Promise<void>) {
+    if (!uid) return false
+    setWriteErrorMessage('')
+    try {
+      await write(uid)
+      return currentUidRef.current === uid
+    } catch (error) {
+      if (currentUidRef.current !== uid) return false
+      console.error(`[firestore] ${operation}失敗`, getErrorCode(error))
+      setWriteErrorMessage(`${operation}を保存できませんでした。通信状態を確かめて、もう一度お試しください。`)
+      return false
+    }
+  }
 
   async function signInWithGoogle() {
     setAuthErrorMessage('')
@@ -80,38 +126,34 @@ function App() {
     }
   }
 
+  // 一覧などの片付けは onAuthStateChanged で行う。
   async function signOutCurrentUser() {
     setAuthErrorMessage('')
     try {
       await signOut(auth)
-      setAnimeList([])
-      setTitle('')
-      closeEditDialog()
-      setAnimeToDelete(null)
     } catch (error) {
       console.error('[auth] ログアウト失敗', getErrorCode(error))
       setAuthErrorMessage('ログアウトできませんでした。もう一度お試しください。')
     }
   }
 
-  function addAnime() {
+  async function submitAnime() {
     const trimmedTitle = title.trim()
     if (!trimmedTitle) return
 
-    setAnimeList((current) => [
-      ...current,
-      { id: crypto.randomUUID(), title: trimmedTitle, status: 'unwatched' },
-    ])
-    setTitle('')
+    const animeId = crypto.randomUUID()
+    if (await runWrite('作品の登録', (uid) => addAnime(uid, animeId, trimmedTitle))) {
+      setTitle('')
+    }
   }
 
-  function deleteAnime() {
+  async function confirmDeleteAnime() {
     if (!animeToDelete) return
 
-    setAnimeList((current) =>
-      current.filter((item) => item.id !== animeToDelete.id),
-    )
-    setAnimeToDelete(null)
+    const animeId = animeToDelete.id
+    if (await runWrite('作品の削除', (uid) => deleteAnime(uid, animeId))) {
+      setAnimeToDelete(null)
+    }
   }
 
   function closeEditDialog() {
@@ -119,16 +161,14 @@ function App() {
     setEditedTitle('')
   }
 
-  function saveEditedAnime() {
+  async function saveEditedAnime() {
     const trimmedTitle = editedTitle.trim()
     if (!animeToEdit || !trimmedTitle) return
 
-    setAnimeList((current) =>
-      current.map((item) =>
-        item.id === animeToEdit.id ? { ...item, title: trimmedTitle } : item,
-      ),
-    )
-    closeEditDialog()
+    const animeId = animeToEdit.id
+    if (await runWrite('タイトルの編集', (uid) => updateAnimeTitle(uid, animeId, trimmedTitle))) {
+      closeEditDialog()
+    }
   }
 
   if (authState.status === 'checking') {
@@ -188,13 +228,18 @@ function App() {
             {authErrorMessage}
           </Alert>
         )}
+        {writeErrorMessage && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setWriteErrorMessage('')}>
+            {writeErrorMessage}
+          </Alert>
+        )}
         <Card elevation={1}>
           <CardContent>
             <form
               className="flex flex-col gap-3 sm:flex-row"
               onSubmit={(event) => {
                 event.preventDefault()
-                addAnime()
+                void submitAnime()
               }}
             >
               <TextField
@@ -202,6 +247,7 @@ function App() {
                 label="アニメタイトル"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
+                slotProps={{ htmlInput: { maxLength: TITLE_MAX_LENGTH } }}
               />
               <Button
                 type="submit"
@@ -218,13 +264,22 @@ function App() {
         <Card elevation={2} className="mt-6">
           <CardContent>
             <h2 className="text-xl font-bold text-slate-900">作品一覧</h2>
-            {animeList.length === 0 ? (
+            {listState.status === 'loading' ? (
+              <div className="mt-4 flex items-center gap-3">
+                <CircularProgress size={20} />
+                <p className="text-slate-600">作品一覧を読み込んでいます</p>
+              </div>
+            ) : listState.status === 'error' ? (
+              <Alert severity="error" sx={{ mt: 2 }}>
+                作品一覧を読み込めませんでした。ページを再読み込みしてください。
+              </Alert>
+            ) : listState.animeList.length === 0 ? (
               <p className="mt-4 text-slate-600">まだ作品が登録されていません。</p>
             ) : (
               <List>
-                {animeList.map((anime) => (
+                {listState.animeList.map((anime) => (
                   <ListItem key={anime.id} sx={{ gap: 2, flexWrap: 'wrap' }}>
-                    <ListItemText primary={anime.title} />
+                    <ListItemText primary={anime.title} secondary={anime.saving ? '保存中…' : undefined} />
                     <FormControl size="small" sx={{ minWidth: 132 }}>
                       <InputLabel id={`status-label-${anime.id}`}>
                         視聴状況
@@ -234,12 +289,9 @@ function App() {
                         value={anime.status}
                         label="視聴状況"
                         onChange={(event) => {
-                          setAnimeList((current) =>
-                            current.map((item) =>
-                              item.id === anime.id
-                                ? { ...item, status: event.target.value as Anime['status'] }
-                                : item,
-                            ),
+                          const status = event.target.value as AnimeStatus
+                          void runWrite('視聴状況の変更', (uid) =>
+                            updateAnimeStatus(uid, anime.id, status),
                           )
                         }}
                       >
@@ -289,7 +341,8 @@ function App() {
               label="アニメタイトル"
               value={editedTitle}
               onChange={(event) => setEditedTitle(event.target.value)}
-              helperText="空欄・空白だけでは保存できません。"
+              slotProps={{ htmlInput: { maxLength: TITLE_MAX_LENGTH } }}
+              helperText={`空欄・空白だけでは保存できません（${TITLE_MAX_LENGTH}文字まで）。`}
             />
           </form>
         </DialogContent>
@@ -321,7 +374,7 @@ function App() {
           <Button autoFocus onClick={() => setAnimeToDelete(null)}>
             キャンセル
           </Button>
-          <Button color="error" variant="contained" onClick={deleteAnime}>
+          <Button color="error" variant="contained" onClick={() => void confirmDeleteAnime()}>
             削除する
           </Button>
         </DialogActions>
