@@ -178,3 +178,59 @@
 - [ ] F11（検証後、個別の了承を得て実施）：本人がpush・マージ・本番反映・実データ変更の対象と影響を確認し、各操作を了承する。画面は既存GitHub Actions／Pages、認可ルールはFirebase側へ反映し、本人が公開版のMacとスマートフォンで再確認する。今回は実施しない。
 
 参照：本人が承認した移行計画（2026-12-04）、[FirebaseのGoogleログイン](https://firebase.google.com/docs/auth/web/google-signin)、[Firestore Security Rules](https://firebase.google.com/docs/firestore/security/get-started)。
+
+## 2026-12-18：Firebase接続と公開（今日の目標）
+
+本人が決めた今日のゴールは、**公開版で、Googleログイン・ログアウトと、Firestoreへの作品の登録・タイトル編集・状態変更・削除が動き、基本的な管理機能を使える状態にすること**。2026-12-12時点の「ログイン・ログアウトのみ」から範囲を広げた。設計は[設計.md](設計.md)の「認証・認可の詳細」を正本とし、この節は今日の実装範囲と確認方法をまとめる。
+
+### 目的
+
+- 今は作品がReactの `state` にしかなく、再読み込みで消える（localStorageには保存していない）。Firestoreに保存し、再読み込み・別端末でも同じ履歴を使えるようにする。
+- Googleログインで本人を確かめ（認証）、Security Rulesで、本人の `users/{uid}/anime` に対する読み込み（read）・登録（create）・編集と状態変更（update）・削除（delete）を本人だけに許可する（認可）。
+
+### 完成イメージ
+
+1. 公開版を開くと「確認中」のあと、未ログインなら「Googleでログイン」ボタンだけが表示され、一覧は出ない。
+2. ボタンを押すとGoogleのポップアップが開き、ログインすると自分の一覧が表示される。
+3. 作品の登録・タイトル編集・状態変更・確認後の削除がFirestoreに保存され、再読み込みしても残る。
+4. 同じGoogleアカウントでスマートフォンから開くと、同じ一覧が見える。
+5. ログアウトすると一覧が消え、ログイン前の画面に戻る。
+
+### 今日の範囲外
+
+二段階認証、オフライン同期、追加の視聴項目、旧データの移行（移す保存データはない）、メール／パスワードログイン。
+
+### 変更するファイル
+
+```
+mui-practice/
+├── .env.local                     … 本人が値を入れる接続設定（Gitに入らない、作成済み）
+├── .github/workflows/deploy.yml   … 変更：ビルド時にGitHubのVariablesから設定値を渡す（PR1）
+├── firestore.rules                … 新規：本人だけ読み書きできるルール（PR2）
+├── package.json / package-lock.json … 変更：firebaseを追加（PR1）
+└── src/
+    ├── App.tsx                    … 変更：ログイン状態の画面（PR1）、stateの操作をFirestoreへ置き換え（PR2）
+    └── lib/                       … 新規：画面ではない部品を置く（2026-12-18 本人と決定）
+        ├── firebase.ts            … 新規：Firebaseの初期化、Auth（PR1）とFirestore（PR2）の入口
+        └── animeRepository.ts     … 新規：一覧の購読・追加・更新・削除（PR2）
+```
+
+### 進め方（PRを2つに分ける）
+
+各PRは追加・削除合計で原則200行以内（package-lock.jsonを除く）。超える場合は、作業担当のAIが理由と分割案を先に本人へ示す。
+
+- [ ] T1：作業担当のAIがPR1（ログイン・ログアウト）を作る。`signInWithPopup` と `signOut`、`onAuthStateChanged` で「確認中・未ログイン・ログイン済み」を切り替える。ポップアップを閉じたときは失敗表示を出さない。`deploy.yml` に `VITE_FIREBASE_*` をVariablesから渡す設定を加える。build・lintの成功を確認する。
+- [ ] T2：本人が `.env.local` に値を入れ、`npm run dev` でログイン・再読み込み後もログインしたまま・ログアウトを確認し、コードを読む。
+- [ ] T3：作業担当のAIがPR2（Firestore保存）を作る。`firestore.rules` は設計.mdのRules案のとおり（read・deleteは本人のみ、create・updateは本人のみかつ `title`・`status` の形検査あり）。ログイン後に `onSnapshot` で本人の一覧を購読し、登録は既存UUIDを文書IDにした `setDoc`、タイトル編集・状態変更は `updateDoc`、削除は `deleteDoc` で対象の文書だけを書き換える。読み込み中・空・読み込み失敗を区別し、書き込み失敗時は保存成功と表示しない。ログアウト時は購読を解除し一覧と編集中の値を破棄する。build・lintの成功を確認する。
+- [ ] T4：本人がFirebaseコンソールのFirestore「ルール」に `firestore.rules` を貼って公開し、ローカルで登録・編集・状態変更・削除・再読み込みを確認する。
+- [ ] T5：本人が公開の準備をする。GitHubのSettings → Secrets and variables → Actions → Variablesに `VITE_FIREBASE_*` の6つを登録し、Firebase Authenticationの承認済みドメインに `matu-gif.github.io` を追加する。
+- [ ] T6：本人がPR1・PR2のマージを了承し、Actionsの公開成功後、公開版をMacとスマートフォンで確認する（ログイン・保存・再読み込み・別端末で同じ一覧・ログアウト）。
+
+### 将来の候補（今日は含めない。2026-12-18 本人と決定）
+
+- GitHub Pagesならではの対策：`matu-gif.github.io` の下のページは別リポジトリでも同じオリジンで、ログイン情報（IndexedDB）を互いに読める。余裕があれば、別ドメイン（Firebase Hostingなど）への移行などを検討する。今は学習用のため許容する。
+- ログの置き場所：今日はブラウザのコンソールに操作名とエラーコードだけを出す（機密情報は出さない）。AIだけが読める場所（開発時のみ出す、Firestoreのログ用の場所、外部サービス）は後で検討する。
+
+当日の進捗の分母はT1〜T6の6項目。課題全体の割合とは別に数える。上の「Firebase移行計画」のF5〜F11のうち、今日の範囲はこのT1〜T6で進める。
+
+参照：[FirebaseのGoogleログイン](https://firebase.google.com/docs/auth/web/google-signin)、[Firestoreのデータ追加](https://firebase.google.com/docs/firestore/manage-data/add-data)、[Firestoreのリアルタイム更新](https://firebase.google.com/docs/firestore/query-data/listen)、[Viteの環境変数](https://vite.dev/guide/env-and-mode)。
