@@ -30,6 +30,9 @@ type ListState =
 
 const TITLE_MAX_LENGTH = 500
 
+// Stripeの支払いページ（Payment Link）のURL。未設定なら応援ボタンを表示しない。
+const stripePaymentLink = import.meta.env.VITE_STRIPE_PAYMENT_LINK
+
 // ログインの状態。「ログイン済みなのにユーザーがいない」組み合わせを作れないよう1つの型にまとめる。
 type AuthState =
   | { status: 'checking' }
@@ -317,6 +320,19 @@ function App() {
             )}
           </CardContent>
         </Card>
+
+        {stripePaymentLink && (
+          <div className="mt-6 text-center">
+            <Button
+              variant="outlined"
+              href={stripePaymentLink}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              開発者を応援する（テスト決済）
+            </Button>
+          </div>
+        )}
       </div>
       <Dialog
         open={animeToEdit !== null}
